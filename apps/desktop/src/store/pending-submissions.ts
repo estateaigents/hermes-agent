@@ -1,6 +1,7 @@
 import { noteListedSubmissions } from './admitted-submissions'
 import { getQueuedPrompts, type QueuedPromptEntry, queuedSubmissionId, writeSessionQueue } from './composer-queue'
 import { $sessions, resolveComposerSessionKey } from './session'
+import { writeKey } from '@/lib/storage'
 
 // One localStorage key per (session, admission). Every Desktop window of the origin shares this
 // storage with last-writer-wins per KEY, so a single journal blob let one window's
@@ -30,55 +31,8 @@ export interface PendingSnapshotFence {
 
 const entryKey = (session: string, id: string) => `${ENTRY_PREFIX}${JSON.stringify([session, id])}`
 
-function isQuotaError(error: unknown): boolean {
-  return (
-    (error as DOMException)?.name === 'QuotaExceededError' ||
-    (error as DOMException)?.code === 22 ||
-    String(error).includes('QuotaExceededError')
-  )
-}
-
-function prunePendingSubmissions(): void {
-  const retiredKeys: string[] = []
-  const otherKeys: string[] = []
-
-  for (let index = 0; index < window.localStorage.length; index += 1) {
-    const key = window.localStorage.key(index)
-
-    if (!key?.startsWith(ENTRY_PREFIX)) { continue }
-    const entry = parse<null | PendingSubmission>(window.localStorage.getItem(key), null)
-
-    if (entry?.status === 'retired') {
-      retiredKeys.push(key)
-    } else {
-      otherKeys.push(key)
-    }
-  }
-
-  for (const key of retiredKeys) {
-    window.localStorage.removeItem(key)
-  }
-
-  if (otherKeys.length > 0) {
-    window.localStorage.removeItem(otherKeys[0])
-  }
-}
-
 function safeSetItem(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value)
-  } catch (error) {
-    if (isQuotaError(error)) {
-      prunePendingSubmissions()
-      try {
-        window.localStorage.setItem(key, value)
-      } catch (retryError) {
-        console.warn('[pending-submissions] LocalStorage quota exceeded', retryError)
-      }
-    } else {
-      console.warn('[pending-submissions] LocalStorage write failed', error)
-    }
-  }
+  writeKey(key, value)
 }
 
 const parse = <T>(raw: null | string, fallback: T): T => {

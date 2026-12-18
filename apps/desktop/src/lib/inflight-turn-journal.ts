@@ -29,11 +29,11 @@ const STORAGE_PREFIX = 'hermes.desktop.inflightTurnJournal.v2:'
 const LEGACY_MIGRATION_KEY = 'hermes.desktop.inflightTurnJournal.v2.migrated'
 const DISCARDED_SNAPSHOT_RAW = '0'
 const STORE_VERSION = 1
-const MAX_SESSION_STORE_CHARS = 4 * 1024 * 1024
+const MAX_SESSION_STORE_CHARS = 384 * 1024
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 // Keep the worst-case v2 namespace below a conservative localStorage budget
 // while retaining the 24 newest session slots for ordinary small snapshots.
-const MAX_ENTRY_CHARS = 160 * 1024
+const MAX_ENTRY_CHARS = 48 * 1024
 const MAX_ENTRIES = Math.min(24, Math.floor(MAX_SESSION_STORE_CHARS / MAX_ENTRY_CHARS))
 const MAX_LEGACY_STORE_CHARS = 2 * 1024 * 1024
 const MAX_SESSION_KEY_CHARS = 512

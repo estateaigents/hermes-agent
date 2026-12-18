@@ -1,5 +1,6 @@
 import { randomUuid } from '@hermes/plugin-sdk'
 
+import { writeKey } from '@/lib/storage'
 import type { CanonicalGroupBinding } from './canonical-groups'
 import { botsText } from './i18n'
 
@@ -72,7 +73,7 @@ async function compareAndSet(
   if (entry === null) {delete journal[key]}
   else {journal[key] = JSON.parse(entry)}
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(journal))
+  writeKey(STORAGE_KEY, JSON.stringify(journal))
 
   return { applied: true, current: entry }
 }

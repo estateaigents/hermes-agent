@@ -78,15 +78,77 @@ function rawRead(key: string): null | string {
   }
 }
 
-function rawWrite(key: string, value: null | string) {
+export function isQuotaError(error: unknown): boolean {
+  return (
+    (error as DOMException)?.name === 'QuotaExceededError' ||
+    (error as DOMException)?.code === 22 ||
+    String(error).includes('QuotaExceededError')
+  )
+}
+
+/** A retired submission: its send already settled, so its journal entry is dead weight. */
+function isRetiredSubmission(key: string): boolean {
   try {
+    return (JSON.parse(window.localStorage.getItem(key) ?? 'null') as null | { status?: string })?.status === 'retired'
+  } catch {
+    return false // Unreadable entries are left alone.
+  }
+}
+
+/** Eviction candidates in the order they may be sacrificed. Spent/retired
+ *  submission tombstones and unsettled submissions are never listed here. */
+function quotaEvictionTiers(): string[][] {
+  const tiers: string[][] = [[], [], []]
+
+  try {
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index)
+      if (!key) continue
+
+      if (key.startsWith('hermes.transcript-tail.') || key.startsWith('hermes:item-index:')) tiers[0].push(key)
+      else if (key.startsWith('hermes.desktop.inflightTurnJournal.')) tiers[1].push(key)
+      else if (key.startsWith('hermes.desktop.pendingSubmissions.v2:') && isRetiredSubmission(key)) tiers[2].push(key)
+    }
+  } catch {
+    // Storage unavailable; nothing to evict.
+  }
+
+  return tiers
+}
+
+function rawWrite(key: string, value: null | string) {
+  const attempt = () => {
     if (value === null) {
       window.localStorage.removeItem(key)
     } else {
       window.localStorage.setItem(key, value)
     }
-  } catch {
+  }
+
+  try {
+    attempt()
+  } catch (error) {
+    if (!isQuotaError(error)) {
+      console.warn('[storage] LocalStorage write failed', error)
+      return
+    }
+
+    // Sacrifice one tier at a time: drop the cheapest, retry, and only reach
+    // further when that was not enough room.
+    for (const tier of quotaEvictionTiers()) {
+      if (tier.length === 0) continue
+      for (const victim of tier) window.localStorage.removeItem(victim)
+
+      try {
+        attempt()
+        return
+      } catch {
+        // This tier was not enough; fall through to the next one.
+      }
+    }
+
     // Storage is best-effort; never let a quota/permission error break the UI.
+    console.warn('[storage] LocalStorage quota exceeded', error)
   }
 }
 

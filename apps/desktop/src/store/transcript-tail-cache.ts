@@ -34,8 +34,8 @@ const PREFIX = 'hermes.transcript-tail.v2:'
 const LEGACY_ROOT = 'hermes.transcript-tail.v1'
 const INDEX_KEY = 'hermes.transcript-tail.v2-index'
 const TAIL_MESSAGES = 40
-const MAX_ENTRY_BYTES = 256 * 1024
-const MAX_ENTRIES = 50
+const MAX_ENTRY_BYTES = 48 * 1024
+const MAX_ENTRIES = 12
 
 /** Owning scope of an entry — same shape the REST layer threads through
  *  `getLatestSessionMessages(id, scope)` and the in-memory twin stores in
