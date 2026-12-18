@@ -5,6 +5,7 @@ import type { SessionOwnerScope } from '@/store/session-request-router'
 
 import type { SubmissionDestination } from './submission-destination'
 import type { SubmitTextOptions } from './utils'
+import { writeKey } from '@/lib/storage'
 
 const STORAGE_KEY = 'hermes.desktop.preparedSubmissions.v1'
 // One localStorage key per browser journal entry. Every tab of the origin shares this storage with
@@ -91,58 +92,8 @@ function readSpent(listed: string[], journal: Record<string, PreparedSubmission>
   return { ...readLegacySpent(), ...readPrefixed(SPENT_PREFIX, keys), ...Object.fromEntries(retired) }
 }
 
-function isQuotaError(error: unknown): boolean {
-  return (
-    (error as DOMException)?.name === 'QuotaExceededError' ||
-    (error as DOMException)?.code === 22 ||
-    String(error).includes('QuotaExceededError')
-  )
-}
-
-function prunePreparedSubmissions(): void {
-  const spentKeys: string[] = []
-  const entryKeys: string[] = []
-
-  for (let index = 0; index < window.localStorage.length; index += 1) {
-    const key = window.localStorage.key(index)
-
-    if (!key?.startsWith('hermes.desktop.preparedSubmissions.')) { continue }
-
-    if (
-      key.startsWith(SPENT_PREFIX) ||
-      key.startsWith(LEGACY_RETIRED_PREFIX) ||
-      key === LEGACY_SPENT_KEY
-    ) {
-      spentKeys.push(key)
-    } else {
-      entryKeys.push(key)
-    }
-  }
-
-  for (const key of spentKeys) {
-    window.localStorage.removeItem(key)
-  }
-
-  if (entryKeys.length > 0) {
-    window.localStorage.removeItem(entryKeys[0])
-  }
-}
-
 function safeSetItem(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value)
-  } catch (error) {
-    if (isQuotaError(error)) {
-      prunePreparedSubmissions()
-      try {
-        window.localStorage.setItem(key, value)
-      } catch (retryError) {
-        console.warn('[prepared-submissions] LocalStorage quota exceeded', retryError)
-      }
-    } else {
-      console.warn('[prepared-submissions] LocalStorage write failed', error)
-    }
-  }
+  writeKey(key, value)
 }
 
 function writeSpent(key: string, id: string | undefined): void {

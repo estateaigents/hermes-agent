@@ -303,8 +303,8 @@ it('handles QuotaExceededError by pruning retired/old entries, retrying once, an
   trackPendingSubmission('session1', { id: 'retired1', text: 'old', status: 'retired' })
   trackPendingSubmission('session1', { id: 'active1', text: 'active', status: 'queued' })
 
-  const origSetItem = Storage.prototype.setItem
-  const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+  const origSetItem = window.localStorage.setItem
+  const setItemSpy = vi.spyOn(window.localStorage, 'setItem')
 
   // Case 1: QuotaExceededError thrown on first setItem, succeeds on retry after pruning
   let count = 0
@@ -326,7 +326,7 @@ it('handles QuotaExceededError by pruning retired/old entries, retrying once, an
   })
 
   expect(() => trackPendingSubmission('session1', { id: 'active3', text: 'another entry', status: 'queued' })).not.toThrow()
-  expect(warnSpy).toHaveBeenCalledWith('[pending-submissions] LocalStorage quota exceeded', expect.any(Object))
+  expect(warnSpy).toHaveBeenCalledWith('[storage] LocalStorage quota exceeded', expect.any(Object))
 
   setItemSpy.mockRestore()
   warnSpy.mockRestore()

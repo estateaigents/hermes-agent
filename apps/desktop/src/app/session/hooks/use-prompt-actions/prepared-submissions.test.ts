@@ -33,7 +33,7 @@ test('a browser journal read lists the storage keys once, however many stores it
   }
 
   await removePreparedSubmission('c', 'c')
-  const key = vi.spyOn(Storage.prototype, 'key')
+  const key = vi.spyOn(window.localStorage, 'key')
   expect((await readPreparedSubmission('a'))?.text).toBe('a')
   expect(await readPreparedSubmission('c')).toBeUndefined()
   expect(key).toHaveBeenCalledTimes(2 * window.localStorage.length)
@@ -110,8 +110,10 @@ test('handles QuotaExceededError by pruning spent/old entries, retrying once, an
 
   await writePreparedSubmission('key2', { id: 'id2', text: 'entry2', attachments: [], params: {}, owner: { connectionId: 'local', profile: 'default' } })
 
-  const origSetItem = Storage.prototype.setItem
-  const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+  // A saturated origin: only the rebuildable transcript cache can be sacrificed to make room.
+  window.localStorage.setItem('hermes.transcript-tail.v1:seed', 'cache')
+  const origSetItem = window.localStorage.setItem
+  const setItemSpy = vi.spyOn(window.localStorage, 'setItem')
 
   // Case 1: QuotaExceededError thrown on first setItem, succeeds on retry after pruning
   let count = 0
@@ -133,7 +135,7 @@ test('handles QuotaExceededError by pruning spent/old entries, retrying once, an
   })
 
   await expect(writePreparedSubmission('key4', { id: 'id4', text: 'entry4', attachments: [], params: {}, owner: { connectionId: 'local', profile: 'default' } })).resolves.not.toThrow()
-  expect(warnSpy).toHaveBeenCalledWith('[prepared-submissions] LocalStorage quota exceeded', expect.any(Object))
+  expect(warnSpy).toHaveBeenCalledWith('[storage] LocalStorage quota exceeded', expect.any(Object))
 
   setItemSpy.mockRestore()
   warnSpy.mockRestore()

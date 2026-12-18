@@ -201,7 +201,25 @@ $botMeta.listen(snapshot => {
   }
 })
 
+/** Avatar data URLs are megabytes per profile — they never belong in localStorage. */
+function withoutImageBlobs(value: Record<string, BotMeta>): Record<string, BotMeta> {
+  const stripped: Record<string, BotMeta> = {}
+
+  for (const [key, meta] of Object.entries(value)) {
+    if (!meta) continue
+
+    const rest: BotMeta = { ...meta }
+    delete rest.image
+    delete (rest as BotMeta & { pet?: unknown }).pet
+    stripped[key] = rest
+  }
+
+  return stripped
+}
+
 export function commitBotMetaV2(storage: BotMetaStorage | undefined, snapshot: BotMetaSnapshot) {
+  const strippedSnapshot = withoutImageBlobs(snapshot)
+
   const commit = botMetaV2Commit.then(async () => {
     if (typeof storage?.remove !== 'function' || typeof storage?.set !== 'function') {
       throw new Error('bot metadata v2 storage is unavailable')
@@ -220,7 +238,7 @@ export function commitBotMetaV2(storage: BotMetaStorage | undefined, snapshot: B
 
     try {
       await storage.remove(BOT_META_MIGRATION_KEY)
-      await storage.set(BOT_META_V2_KEY, snapshot)
+      await storage.set(BOT_META_V2_KEY, strippedSnapshot)
       await storage.set(BOT_META_MIGRATION_KEY, true)
     } catch (error) {
       if (hasCommittedPrevious) {
@@ -1568,9 +1586,10 @@ export function botMetaKey(bot: Partial<RosterRow> | null | undefined): string |
 
 export function persistBotMetaSnapshot(value: Record<string, BotMeta>, scoped = false): Promise<void> {
   try {
+    const strippedValue = withoutImageBlobs(value)
     const persisted = scoped
-      ? commitBotMetaV2(getPluginCtx()?.storage, value)
-      : Promise.resolve(getPluginCtx()?.storage?.set?.(BOT_META_V1_KEY, value))
+      ? commitBotMetaV2(getPluginCtx()?.storage, strippedValue)
+      : Promise.resolve(getPluginCtx()?.storage?.set?.(BOT_META_V1_KEY, strippedValue))
 
     return persisted.catch(() => undefined)
   } catch {
